@@ -1,0 +1,12 @@
+flask
+flask-cors
+pandas
+numpy
+scipy
+sqlalchemy
+pymysql
+flask-login
+flask-security
+flask-admin
+bcrypt
+flask-wtf

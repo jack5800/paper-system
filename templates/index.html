@@ -1,0 +1,845 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>梧州市PM2.5智能监测可视化系统</title>
+    <link href="https://cdn.bootcdn.net/ajax/libs/twitter-bootstrap/4.6.0/css/bootstrap.min.css" rel="stylesheet">
+    <script src="https://cdn.bootcdn.net/ajax/libs/echarts/5.4.3/echarts.min.js"></script>
+    <script src="https://cdn.bootcdn.net/ajax/libs/jquery/3.6.0/jquery.min.js"></script>
+    <!-- 动态粒子库 -->
+    <script src="https://cdn.bootcdn.net/ajax/libs/particles.js/2.0.0/particles.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            transition: all 0.3s ease;
+        }
+
+        body {
+            background-color: #0a0e27;
+            color: #e0f0ff;
+            font-family: "Microsoft YaHei", "Consolas", sans-serif;
+            overflow-x: hidden;
+            min-height: 100vh;
+        }
+
+        /* 粒子全屏背景 */
+        #particles-js {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -10;
+            background: #0a0e27;
+            pointer-events: none;
+        }
+
+        /* 主内容容器 */
+        #main-content {
+            position: relative;
+            z-index: 10;
+            padding-bottom: 20px;
+        }
+
+        .navbar {
+            background: linear-gradient(90deg, #121a40, #1e2a68, #121a40);
+            border-bottom: 1px solid #4d7fff;
+            box-shadow: 0 0 30px rgba(77, 127, 255, 0.2);
+            position: relative;
+            overflow: hidden;
+            z-index: 20;
+        }
+        .navbar::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, #4d7fff, transparent);
+            animation: lightFlow 3s linear infinite;
+        }
+        .navbar-brand {
+            color: #7dbfff !important;
+            text-shadow: 0 0 12px #4d7fff;
+            font-size: 1.2rem;
+        }
+
+        .card {
+            background: rgba(14, 22, 54, 0.7);
+            border: 1px solid rgba(77, 127, 255, 0.3);
+            border-radius: 10px;
+            box-shadow: 0 0 25px rgba(77, 127, 255, 0.15);
+            margin-bottom: 20px;
+            position: relative;
+            overflow: hidden;
+            z-index: 15;
+            pointer-events: auto;
+        }
+        .card::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            border: 2px solid transparent;
+            border-radius: 10px;
+            background: linear-gradient(45deg, #4d7fff, #994dff, #4d7fff) border-box;
+            -webkit-mask: linear-gradient(#fff 0 0) padding-box, linear-gradient(#fff 0 0);
+                    mask: linear-gradient(#fff 0 0) padding-box, linear-gradient(#fff 0 0);
+            -webkit-mask-composite: exclude;
+                    mask-composite: exclude;
+            opacity: 0;
+            transition: opacity 0.5s ease;
+        }
+        .card:hover::before { opacity:1; }
+
+        .card-header {
+            background: rgba(18, 26, 64, 0.9);
+            color: #7dbfff;
+            border-bottom: 1px solid rgba(77, 127, 255, 0.3);
+            text-shadow: 0 0 8px #4d7fff;
+        }
+
+        .stat-box {
+            background: linear-gradient(135deg, #1e2a68, #2a3b8f);
+            border: 1px solid rgba(77, 127, 255, 0.4);
+            border-radius: 8px;
+            padding: 18px;
+            text-align: center;
+            box-shadow: 0 0 20px rgba(77, 127, 255, 0.2);
+            position: relative;
+            overflow: hidden;
+            z-index: 15;
+            pointer-events: auto;
+        }
+        .stat-box:hover {
+            transform: translateY(-5px) scale(1.02);
+            box-shadow: 0 0 30px rgba(77, 127, 255, 0.3);
+        }
+        .stat-box::before {
+            content: '';
+            position: absolute;
+            top:0; left:0; width:100%; height:4px;
+            background: linear-gradient(90deg, #4d7fff, #994dff, #4d7fff);
+            animation: lightFlow 3s linear infinite;
+        }
+        .stat-box h5 {
+            font-size: 1.8rem;
+            color: #fff;
+            text-shadow: 0 0 10px #4d7fff;
+        }
+
+        .form-control {
+            background: rgba(18,26,64,0.6);
+            border: 1px solid rgba(77,127,255,0.3);
+            color: #e0f0ff;
+            border-radius: 6px;
+            position: relative;
+            z-index: 20;
+            pointer-events: auto;
+        }
+        .form-control:focus {
+            background: rgba(18,26,64,0.8);
+            border-color: #4d7fff;
+            box-shadow: 0 0 12px rgba(77,127,255,0.4);
+            color: #fff;
+            transform: scale(1.02);
+            outline: none;
+        }
+        .form-control option {
+            background: #121a40;
+            color: #e0f0ff;
+        }
+
+        .btn-primary {
+            background: linear-gradient(90deg, #4d7fff, #994dff);
+            border: none;
+            box-shadow: 0 0 15px rgba(77, 127, 255, 0.3);
+            font-weight: 600;
+            position: relative;
+            z-index: 20;
+        }
+        .btn-primary:hover {
+            transform: scale(1.02);
+            box-shadow: 0 0 25px rgba(77,127,255,0.5);
+        }
+
+        .chart-container {
+            width: 100%;
+            height: 400px;
+            position: relative;
+            z-index: 15;
+        }
+
+        .suggestion-card {
+            background: rgba(18,26,64,0.5);
+            border-left: 4px solid #4d7fff;
+            padding: 12px;
+            margin-bottom: 12px;
+            border-radius: 4px;
+            z-index: 15;
+        }
+        .suggestion-card:hover {
+            transform: translateX(5px);
+            background: rgba(18,26,64,0.7);
+        }
+        .suggestion-card.high-risk { border-left-color: #ff4d4d; }
+        .suggestion-card.medium-risk { border-left-color: #ff994d; }
+        .suggestion-card.low-risk { border-left-color: #4dff88; }
+
+        .badge {
+            text-shadow: 0 0 8px currentColor;
+            border: 1px solid currentColor;
+        }
+
+        footer {
+            color: #7dbfff !important;
+            opacity: 0.7;
+            z-index: 15;
+            position: relative;
+        }
+
+        /* 修复导出按钮样式 - 确保可点击 */
+        .export-btn {
+            position: relative;
+            z-index: 30 !important; /* 强制最高层级 */
+            pointer-events: auto !important;
+            cursor: pointer;
+        }
+
+        /* Loading样式 */
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(77,127,255,0.3);
+            border-radius: 50%;
+            border-top-color: #4d7fff;
+            animation: spin 1s ease-in-out infinite;
+            margin-right: 8px;
+        }
+
+        @keyframes lightFlow {
+            0% { left: -100%; }
+            100% { left: 100%; }
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        /* 移动端适配 */
+        @media (max-width: 768px) {
+            .chart-container {
+                height: 300px;
+            }
+            #chart-heatmap {
+                height: 300px !important;
+            }
+            .stat-box h5 {
+                font-size: 1.4rem;
+            }
+            .navbar-brand {
+                font-size: 1rem;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <!-- 动态粒子背景 -->
+    <div id="particles-js"></div>
+
+    <!-- 主内容容器 -->
+    <div id="main-content">
+        <nav class="navbar navbar-expand-lg">
+            <div class="container">
+                <a class="navbar-brand" href="#">🌫️ 梧州市PM2.5智能监测可视化系统</a>
+                <div class="ml-auto">
+                    {% if session.get('user_id') %}
+                        <span class="text-white mr-3">欢迎, {{ session['username'] }}</span>
+                        {% if session.get('username') == 'admin' %}
+                            <a href="/admin" class="btn btn-sm btn-outline-primary mr-2">后台管理</a>
+                        {% endif %}
+                        <a href="/logout" class="btn btn-sm btn-outline-danger">退出登录</a>
+                    {% else %}
+                        <a href="{{ url_for('login') }}" class="btn btn-sm btn-outline-primary mr-2">登录</a>
+                        <a href="{{ url_for('register') }}" class="btn btn-sm btn-outline-success">注册</a>
+                    {% endif %}
+                </div>
+            </div>
+        </nav>
+
+        <div class="container">
+            <div class="row">
+                <div class="col-md-3">
+                    <div class="card">
+                        <div class="card-header">🔍 数据筛选系统</div>
+                        <div class="card-body">
+                            <div class="form-group">
+                                <label>监测站点</label>
+                                <select class="form-control" id="siteSelect">
+                                    <option value="all">全部站点</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label>季节筛选</label>
+                                <select class="form-control" id="seasonSelect">
+                                    <option value="all">全部季节</option>
+                                    <option value="春">春季</option>
+                                    <option value="夏">夏季</option>
+                                    <option value="秋">秋季</option>
+                                    <option value="冬">冬季</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label>污染等级</label>
+                                <select class="form-control" id="levelSelect">
+                                    <option value="all">全部等级</option>
+                                    <option value="优">优（≤35）</option>
+                                    <option value="良">良（35-75）</option>
+                                    <option value="轻度污染">轻度污染（75-115）</option>
+                                    <option value="中度污染">中度污染（115-150）</option>
+                                    <option value="重度污染">重度污染（150-250）</option>
+                                    <option value="严重污染">严重污染（＞250）</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label>开始日期</label>
+                                <input type="date" class="form-control" id="startDate">
+                            </div>
+                            <div class="form-group">
+                                <label>结束日期</label>
+                                <input type="date" class="form-control" id="endDate">
+                            </div>
+                            <button class="btn btn-primary btn-block" onclick="refreshData()">
+                                <span id="btn-loading" style="display:none" class="loading"></span>
+                                🚀 启动数据分析
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-header">💡 智能防控建议</div>
+                        <div class="card-body" id="suggestionBox">
+                            <div style="text-align:center">
+                                <span class="loading"></span>数据加载中...
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-md-9">
+                    <div class="row">
+                        <div class="col-md-3"><div class="stat-box"><h5 id="stat-pm25">--</h5><small>PM2.5 均值</small></div></div>
+                        <div class="col-md-3"><div class="stat-box"><h5 id="stat-temp">--</h5><small>气温 均值</small></div></div>
+                        <div class="col-md-3"><div class="stat-box"><h5 id="stat-hum">--</h5><small>湿度 均值</small></div></div>
+                        <div class="col-md-3"><div class="stat-box"><h5 id="stat-wind">--</h5><small>风速 均值</small></div></div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-header">📈 时间序列趋势分析</div>
+                        <div class="card-body">
+                            <div id="chart-line" class="chart-container"></div>
+                            <!-- 添加了export-btn类 -->
+                            <button class="btn btn-sm btn-outline-primary mt-2 export-btn" onclick="exportChart('chart-line')">导出折线图</button>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-header">📊 变量散点图分析</div>
+                        <div class="card-body">
+                            <div id="chart-scatter" class="chart-container"></div>
+                            <!-- 添加了export-btn类 -->
+                            <button class="btn btn-sm btn-outline-primary mt-2 export-btn" onclick="exportChart('chart-scatter')">导出散点图</button>
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="card">
+                                <div class="card-header">🔗 相关性热力图</div>
+                                <div class="card-body">
+                                    <div id="chart-heatmap" style="height:350px;"></div>
+                                    <!-- 添加了export-btn类 -->
+                                    <button class="btn btn-sm btn-outline-primary mt-2 export-btn" onclick="exportChart('chart-heatmap')">导出热力图</button>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="card">
+                                <div class="card-header">📊 数据质量报告</div>
+                                <div class="card-body">
+                                    <p><strong>数据量：</strong><span id="data-count">0</span> 条</p>
+                                    <p><strong>预处理状态：</strong><span class="badge badge-success">已通过质控</span></p>
+                                    <p><strong>冬季均值：</strong><span id="season-winter">--</span> μg/m³</p>
+                                    <p><strong>风速相关性：</strong><span class="badge badge-danger">-0.68</span> 显著负相关</p>
+                                    <hr>
+                                    <small>Flask + ECharts + 前后端分离</small>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <footer class="text-center mb-3">
+            <hr style="border-color:#4d7fff33">
+            <!-- 移除了毕业论文和终极科技版字样 -->
+            <small>交互式可视化系统</small>
+        </footer>
+    </div>
+
+<script>
+    // 粒子背景初始化（优化性能）
+    particlesJS("particles-js", {
+        particles: {
+            number: { value: 40, density: { enable: true, value_area: 800 } },
+            color: { value: "#4d7fff" },
+            shape: { type: "circle" },
+            opacity: { value: 0.4, random: true },
+            size: { value: 2, random: true },
+            line_linked: {
+                enable: true,
+                distance: 150,
+                color: "#4d7fff",
+                opacity: 0.2,
+                width: 1
+            },
+            move: {
+                enable: true,
+                speed: 0.3,
+                direction: "none",
+                random: true,
+                straight: false,
+                out_mode: "out",
+                bounce: false
+            }
+        },
+        interactivity: {
+            detect_on: "canvas",
+            events: {
+                onhover: { enable: true, mode: "grab" },
+                onclick: { enable: true, mode: "push" }
+            },
+            modes: {
+                grab: { distance: 100, line_linked: { opacity: 0.5 } },
+                push: { particles_nb: 3 }
+            }
+        },
+        retina_detect: true
+    });
+
+    var chartLine = echarts.init(document.getElementById('chart-line'));
+    var chartHeatmap = echarts.init(document.getElementById('chart-heatmap'));
+    var chartScatter = echarts.init(document.getElementById('chart-scatter'));
+
+    $(document).ready(function(){
+        initInfo();
+        loadSuggestions();
+        loadSeasonData();
+        setTimeout(refreshData, 500);
+        
+        // 窗口自适应
+        window.addEventListener('resize', function() {
+            chartLine.resize();
+            chartHeatmap.resize();
+            chartScatter.resize();
+        });
+    });
+
+    function initInfo() {
+        $.get('/api/info', res=>{
+            if(res.status==='success'){
+                res.sites.forEach(s=>$('#siteSelect').append(`<option value="${s}">${s}</option>`));
+                $('#startDate').val(res.date_start);
+                $('#endDate').val(res.date_end);
+            } else {
+                alert("基础数据加载失败：" + res.msg);
+            }
+        }).fail(function(){
+            alert("连接服务器失败，请检查后端是否启动");
+        });
+    }
+
+    // 刷新数据（核心函数：新增表单验证+loading状态）
+    function refreshData() {
+        // 表单验证：开始日期不能晚于结束日期
+        var startDate = $('#startDate').val();
+        var endDate = $('#endDate').val();
+        if(startDate && endDate && startDate > endDate) {
+            alert("开始日期不能晚于结束日期！");
+            return;
+        }
+
+        // 显示loading
+        $('#btn-loading').show();
+        
+        var params = {
+            site: $('#siteSelect').val(),
+            season: $('#seasonSelect').val(),
+            level: $('#levelSelect').val(),
+            start_date: $('#startDate').val(),
+            end_date: $('#endDate').val()
+        };
+        
+        $.ajax({
+            url:'/api/query', 
+            type:'POST', 
+            contentType:'application/json',
+            data:JSON.stringify(params),
+            success: res=>{
+                if(res.status==='success'){
+                    updateStats(res.stats);
+                    $('#data-count').text(res.count);
+                    renderLineChart(res.timeseries);
+                    renderScatterChart(res.timeseries);
+                } else {
+                    alert("数据查询失败：" + res.msg);
+                }
+            },
+            error: function(){
+                alert("数据查询请求失败，请检查网络或后端服务");
+            },
+            complete: function(){
+                // 隐藏loading
+                $('#btn-loading').hide();
+            }
+        });
+        
+        // 刷新相关性热力图（传递所有筛选参数）
+        refreshCorrelation();
+    }
+
+    function updateStats(s){
+        $('#stat-pm25').text(s.pm25?.mean || '--');
+        $('#stat-temp').text(s.temp?.mean || '--');
+        $('#stat-hum').text(s.rh?.mean || '--');
+        $('#stat-wind').text(s.wind_speed?.mean || '--');
+    }
+
+    // 优化后的折线图：增大点尺寸，增加边框，提高清晰度
+    function renderLineChart(dataList){
+        if(!dataList || dataList.length === 0) {
+            chartLine.setOption({title: {text: '暂无数据', left: 'center', textStyle: {color: '#e0f0ff'}}});
+            return;
+        }
+        
+        var dates = dataList.map(i=>i.date);
+        var pm25 = dataList.map(i=>i.pm25 || null);
+        var temp = dataList.map(i=>i.temp || null);
+        
+        var opt = {
+            tooltip:{
+                trigger:'axis',
+                backgroundColor:'rgba(18,26,64,0.8)',
+                borderColor:'#4d7fff',
+                borderWidth:1,
+                textStyle: {fontSize: 12}
+            },
+            legend:{data:['PM2.5浓度 (μg/m³)','气温 (℃)'],textStyle:{color:'#b3d1ff'}, top: 0},
+            textStyle:{color:'#e0f0ff'},
+            grid: {left: '5%', right: '5%', top: '15%', bottom: '10%'},
+            xAxis:{
+                type:'category',
+                data:dates,
+                axisLine:{lineStyle:{color:'#4d7fff'}},
+                axisLabel:{color:'#b3d1ff', fontSize: 11}
+            },
+            yAxis:[
+                {
+                    type:'value',
+                    name:'PM2.5浓度',
+                    axisLine:{lineStyle:{color:'#ff6688'}},
+                    axisLabel:{color:'#ff6688'},
+                    splitLine:{lineStyle:{color:'rgba(255,102,136,0.1)'}}
+                },
+                {
+                    type:'value',
+                    name:'气温',
+                    axisLine:{lineStyle:{color:'#4dffb3'}},
+                    axisLabel:{color:'#4dffb3'},
+                    splitLine:{show: false}
+                }
+            ],
+            series:[
+                {
+                    name:'PM2.5浓度 (μg/m³)',
+                    type:'line',
+                    smooth:true,
+                    data:pm25,
+                    symbolSize: 8, // 增大点的尺寸
+                    showSymbol: true, // 强制显示点
+                    itemStyle:{
+                        color:'#ff6688',
+                        borderColor: '#ffffff', // 增加白色边框增加对比度
+                        borderWidth: 2
+                    },
+                    lineStyle:{width:3}, // 线条也加粗
+                    emphasis: {itemStyle: {shadowBlur: 10, shadowColor: '#ff6688'}}
+                },
+                {
+                    name:'气温 (℃)',
+                    type:'line',
+                    smooth:true,
+                    data:temp,
+                    yAxisIndex: 1,
+                    symbolSize: 8,
+                    showSymbol: true,
+                    itemStyle:{
+                        color:'#4dffb3',
+                        borderColor: '#ffffff',
+                        borderWidth: 2
+                    },
+                    lineStyle:{width:3},
+                    emphasis: {itemStyle: {shadowBlur: 10, shadowColor: '#4dffb3'}}
+                }
+            ],
+            backgroundColor: 'transparent'
+        };
+        chartLine.setOption(opt);
+    }
+
+    // 优化后的散点图：大幅增加点尺寸，增加边框
+    function renderScatterChart(dataList){
+        if(!dataList || dataList.length === 0) {
+            chartScatter.setOption({title: {text: '暂无数据', left: 'center', textStyle: {color: '#e0f0ff'}}});
+            return;
+        }
+        
+        var pm25 = dataList.map(i=>i.pm25 || 0);
+        var temp = dataList.map(i=>i.temp || 0);
+        var rh = dataList.map(i=>i.rh || 0);
+        
+        var opt = {
+            tooltip:{
+                trigger:'item',
+                backgroundColor:'rgba(18,26,64,0.8)',
+                borderColor:'#4d7fff',
+                borderWidth:1,
+                formatter: function(params) {
+                    return `${params.seriesName}<br/>X: ${params.data[0].toFixed(2)}<br/>Y: ${params.data[1].toFixed(2)}`;
+                }
+            },
+            legend:{data:['PM2.5 vs 气温','PM2.5 vs 湿度'],textStyle:{color:'#b3d1ff'}, top: 0},
+            textStyle:{color:'#e0f0ff'},
+            grid: {left: '5%', right: '5%', top: '15%', bottom: '10%'},
+            xAxis:{
+                type:'value',
+                axisLine:{lineStyle:{color:'#4d7fff'}},
+                axisLabel:{color:'#b3d1ff'}
+            },
+            yAxis:{
+                type:'value',
+                axisLine:{lineStyle:{color:'#4d7fff'}},
+                axisLabel:{color:'#b3d1ff'}
+            },
+            series:[
+                {
+                    name:'PM2.5 vs 气温',
+                    type:'scatter',
+                    data:pm25.map((v,i)=>[temp[i],v]),
+                    symbolSize: 12, // 大幅增加散点尺寸
+                    itemStyle:{
+                        color:'#ff6688',
+                        opacity: 0.8, // 稍微降低透明度防止重叠过深
+                        borderColor: '#ffffff', // 增加白色边框
+                        borderWidth: 2
+                    },
+                    emphasis: {
+                        symbolSize: 15,
+                        itemStyle: {shadowBlur: 10, shadowColor: '#ff6688'}
+                    }
+                },
+                {
+                    name:'PM2.5 vs 湿度',
+                    type:'scatter',
+                    data:pm25.map((v,i)=>[rh[i],v]),
+                    symbolSize: 12,
+                    itemStyle:{
+                        color:'#4d7fff',
+                        opacity: 0.8,
+                        borderColor: '#ffffff',
+                        borderWidth: 2
+                    },
+                    emphasis: {
+                        symbolSize: 15,
+                        itemStyle: {shadowBlur: 10, shadowColor: '#4d7fff'}
+                    }
+                }
+            ],
+            backgroundColor: 'transparent'
+        };
+        chartScatter.setOption(opt);
+    }
+
+    // 核心修改：传递所有筛选参数给相关性接口
+    function refreshCorrelation(){
+        // 收集所有筛选参数（和 refreshData 保持一致）
+        var params = {
+            site: $('#siteSelect').val(),
+            season: $('#seasonSelect').val(),
+            level: $('#levelSelect').val(),
+            start_date: $('#startDate').val(),
+            end_date: $('#endDate').val()
+        };
+        
+        $.ajax({
+            url:'/api/correlation',
+            type:'POST',
+            contentType:'application/json',
+            data:JSON.stringify(params), // 传递完整筛选参数
+            success:res=>{
+                if(res.status==='success') {
+                    renderHeatmap(res.columns,res.matrix);
+                } else {
+                    chartHeatmap.setOption({title: {text: '数据加载失败', left: 'center', textStyle: {color: '#e0f0ff'}}});
+                }
+            },
+            error:function(){
+                chartHeatmap.setOption({title: {text: '请求失败', left: 'center', textStyle: {color: '#e0f0ff'}}});
+            }
+        });
+    }
+
+    function renderHeatmap(cols, matrix) {
+        if(!cols || cols.length === 0) {
+            chartHeatmap.setOption({title: {text: '暂无相关数据', left: 'center', textStyle: {color: '#e0f0ff'}}});
+            return;
+        }
+        
+        var opt = {
+            tooltip: {
+                position: 'top',
+                backgroundColor: 'rgba(18,26,64,0.8)',
+                borderColor: '#4d7fff',
+                borderWidth: 1,
+                formatter: function(params) {
+                    return `${cols[params.data[0]]} 与 ${cols[params.data[1]]}<br/>相关系数: ${params.data[2].toFixed(2)}`;
+                }
+            },
+            xAxis: {
+                type: 'category',
+                data: cols,
+                axisLine: { lineStyle: { color: '#4d7fff' } },
+                axisLabel: {
+                    color: '#e0f0ff',
+                    rotate: 45,
+                    interval: 0,
+                    fontSize: 11
+                }
+            },
+            yAxis: {
+                type: 'category',
+                data: cols,
+                axisLine: { lineStyle: { color: '#4d7fff' } },
+                axisLabel: { 
+                    color: '#e0f0ff',
+                    fontSize: 11
+                }
+            },
+            visualMap: {
+                min: -1,
+                max: 1,
+                inRange: {
+                    color: ['#4d7fff', '#1e2a68', '#ff6688']
+                },
+                textStyle: { color: '#e0f0ff' },
+                left: 'left',
+                orient: 'vertical'
+            },
+            series: [{
+                type: 'heatmap',
+                data: convert(cols, matrix),
+                itemStyle: {
+                    borderWidth: 1,
+                    borderColor: '#0a0e27'
+                },
+                label: {
+                    show: true,
+                    color: '#fff',
+                    fontWeight: 'bold',
+                    fontSize: 10
+                },
+                emphasis: {
+                    itemStyle: {
+                        shadowBlur: 10,
+                        shadowColor: 'rgba(0, 0, 0, 0.5)'
+                    }
+                }
+            }],
+            backgroundColor: 'transparent',
+            grid: {left: '15%', right: '5%', top: '5%', bottom: '15%'}
+        };
+        chartHeatmap.setOption(opt);
+    }
+
+    function convert(cols,m){
+        var d=[];
+        for(var i=0;i<cols.length;i++)
+            for(var j=0;j<cols.length;j++)
+                d.push([j,i,m[i][j]]);
+        return d;
+    }
+
+    // 优化防控建议加载：增加样式区分风险等级
+    function loadSuggestions(){
+        $.get('/api/suggestions', res=>{
+            if(res.status==='success'){
+                var h='';
+                res.data.forEach(i=>{
+                    var riskClass = '';
+                    if(i.level === '高风险') riskClass = 'high-risk';
+                    else if(i.level === '中风险') riskClass = 'medium-risk';
+                    else if(i.level === '低风险') riskClass = 'low-risk';
+                    
+                    h+=`<div class="suggestion-card ${riskClass}">
+                        <strong>${i.scenario}</strong> 
+                        <span class="badge float-right" style="background-color:${i.color}">${i.level}</span>
+                        <br><small>${i.content}</small>
+                    </div>`;
+                });
+                $('#suggestionBox').html(h);
+            } else {
+                $('#suggestionBox').html('<div class="text-danger">加载失败：' + res.msg + '</div>');
+            }
+        }).fail(function(){
+            $('#suggestionBox').html('<div class="text-danger">连接服务器失败，无法加载建议</div>');
+        });
+    }
+
+    function loadSeasonData(){
+        $.get('/api/season_compare', res=>{
+            if(res.status==='success') {
+                $('#season-winter').text(res.data.冬);
+            }
+        });
+    }
+
+    // 优化导出功能：支持自定义文件名，增加下载体验
+    function exportChart(id){
+        var chart = null;
+        if(id === 'chart-line') chart = chartLine;
+        else if(id === 'chart-heatmap') chart = chartHeatmap;
+        else if(id === 'chart-scatter') chart = chartScatter;
+        
+        if(!chart) return;
+        
+        var urlPng = chart.getDataURL({
+            type: 'png',
+            pixelRatio: 2,
+            backgroundColor: '#0a0e27'
+        });
+        
+        var a = document.createElement('a');
+        a.href = urlPng;
+        a.download = `${id}_梧州市PM2.5分析图_${new Date().toLocaleDateString().replace(/\//g,'-')}.png`;
+        a.click();
+        a.remove();
+    }
+</script>
+</body>
+</html>
